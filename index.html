@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台股損益試算器 - 點開即用版</title>
+    <!-- 使用 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Lucide 圖標 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        /* 隱藏輸入框的上下箭頭 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 antialiased">
+
+    <!-- Header -->
+    <div class="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-blue-600 p-1.5 rounded-lg text-white">
+                    <i data-lucide="calculator" class="w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-lg tracking-tight">台股損益試算器</span>
+            </div>
+            <button onclick="resetValues()" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                <i data-lucide="refresh-cw" class="w-5 h-5 text-slate-400"></i>
+            </button>
+        </div>
+    </div>
+
+    <main class="max-w-5xl mx-auto px-4 py-6 md:py-10">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 左側：輸入區塊 -->
+            <div class="lg:col-span-7 space-y-6">
+                <section class="bg-white rounded-3xl p-5 md:p-8 shadow-sm border border-slate-200/60">
+                    <div class="flex items-center gap-2 mb-6 text-slate-800">
+                        <div class="w-1 h-6 bg-blue-500 rounded-full"></div>
+                        <h2 class="text-lg font-bold">交易參數</h2>
+                    </div>
+
+                    <!-- 交易類型切換 -->
+                    <div class="flex p-1 bg-slate-100 rounded-2xl mb-8">
+                        <button id="btn-standard" onclick="setTradeType('standard')" class="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all bg-white shadow-md text-blue-600">
+                            整張交易
+                        </button>
+                        <button id="btn-odd" onclick="setTradeType('odd')" class="flex-1 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500">
+                            零股交易
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 ml-1">買入單價 (NT$)</label>
+                            <input type="number" id="buyPrice" value="100" oninput="calculate()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-semibold text-lg focus:border-blue-500">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 ml-1">賣出預測價 (NT$)</label>
+                            <input type="number" id="sellPrice" value="105" oninput="calculate()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-semibold text-lg focus:border-blue-500">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 ml-1">持有股數</label>
+                            <input type="number" id="quantity" value="1000" oninput="calculate()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-semibold text-lg focus:border-blue-500">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500 ml-1">手續費折扣 (0.1 ~ 1)</label>
+                            <div class="flex gap-2">
+                                <input type="number" id="feeDiscount" value="0.6" step="0.01" oninput="calculate()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none font-semibold focus:border-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between">
+                        <label class="flex items-center cursor-pointer">
+                            <input type="checkbox" id="isEtf" onchange="calculate()" class="mr-2 w-4 h-4 rounded text-blue-600">
+                            <span class="text-sm font-bold text-slate-600">這是 ETF (稅率 0.1%)</span>
+                        </label>
+                        <span class="text-xs text-slate-400 font-bold" id="minFeeLabel">最低收費: NT$ 20</span>
+                    </div>
+                </section>
+
+                <div class="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl p-6 text-white shadow-xl">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="text-blue-100 text-xs font-bold uppercase tracking-widest mb-1">損平點 (Break-Even)</h3>
+                            <p class="text-sm opacity-90">股價需超過此值才開始獲利：</p>
+                        </div>
+                        <div class="text-4xl font-black" id="breakEven">100.58</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：結果顯示 -->
+            <div class="lg:col-span-5 space-y-6">
+                <div id="resultCard" class="rounded-[2.5rem] p-8 shadow-2xl transition-all border-b-8 bg-white border-rose-500 text-rose-600">
+                    <div class="flex justify-between items-center mb-4 text-slate-400">
+                        <span class="text-xs font-black uppercase tracking-widest">預估淨損益</span>
+                        <span id="roiLabel" class="px-2 py-1 rounded-lg bg-slate-100 font-bold text-rose-600">4.12%</span>
+                    </div>
+                    <div class="text-5xl font-black tabular-nums mb-2">
+                        <span id="netProfitSign">+</span><span id="netProfit">4,120</span>
+                        <span class="text-lg ml-2 font-bold opacity-50 text-slate-400">NTD</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-sm font-bold" id="statusMessage">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                        目前獲利中
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/60">
+                    <h4 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">費用細項</h4>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-500">買入總支出</span>
+                            <span class="font-bold text-slate-800" id="totalCost">NT$ 100,085</span>
+                        </div>
+                        <div class="flex justify-between items-center pl-4 text-xs opacity-70">
+                            <span class="text-slate-500">買入手續費</span>
+                            <span class="font-bold text-slate-800" id="buyFee">NT$ 85</span>
+                        </div>
+                        <div class="flex justify-between items-center pl-4 text-xs opacity-70">
+                            <span class="text-slate-500">賣出手續費</span>
+                            <span class="font-bold text-slate-800" id="sellFee">NT$ 89</span>
+                        </div>
+                        <div class="flex justify-between items-center pl-4 text-xs opacity-70">
+                            <span class="text-slate-500">預估證交稅</span>
+                            <span class="font-bold text-orange-600" id="sellTax">NT$ 315</span>
+                        </div>
+                        <div class="h-px bg-slate-100 my-2"></div>
+                        <div class="flex justify-between items-center text-sm font-bold">
+                            <span class="text-slate-500">總成本 (稅+費)</span>
+                            <span class="text-base text-slate-800" id="totalExpenses">NT$ 489</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-[10px] text-slate-400 text-center leading-relaxed">
+                    * 手續費率 0.1425%，依折扣計算。不足最低費率以最低費率計。<br>
+                    * 試算結果僅供投資參考，請以成交單為準。
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 初始化圖標
+        lucide.createIcons();
+
+        let tradeType = 'standard';
+        let minFee = 20;
+
+        function setTradeType(type) {
+            tradeType = type;
+            const btnStandard = document.getElementById('btn-standard');
+            const btnOdd = document.getElementById('btn-odd');
+            const quantityInput = document.getElementById('quantity');
+            const minFeeLabel = document.getElementById('minFeeLabel');
+
+            if (type === 'standard') {
+                btnStandard.className = "flex-1 py-2.5 rounded-xl text-sm font-bold transition-all bg-white shadow-md text-blue-600";
+                btnOdd.className = "flex-1 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500";
+                quantityInput.value = 1000;
+                minFee = 20;
+            } else {
+                btnOdd.className = "flex-1 py-2.5 rounded-xl text-sm font-bold transition-all bg-white shadow-md text-blue-600";
+                btnStandard.className = "flex-1 py-2.5 rounded-xl text-sm font-bold transition-all text-slate-500";
+                quantityInput.value = 10;
+                minFee = 1;
+            }
+            minFeeLabel.innerText = `最低收費: NT$ ${minFee}`;
+            calculate();
+        }
+
+        function calculate() {
+            const buyPrice = parseFloat(document.getElementById('buyPrice').value) || 0;
+            const sellPrice = parseFloat(document.getElementById('sellPrice').value) || 0;
+            const quantity = parseInt(document.getElementById('quantity').value) || 0;
+            const feeDiscount = parseFloat(document.getElementById('feeDiscount').value) || 1;
+            const isEtf = document.getElementById('isEtf').checked;
+
+            const FEE_RATE = 0.001425;
+            const taxRate = isEtf ? 0.001 : 0.003;
+
+            // 買入
+            const buyPrincipal = buyPrice * quantity;
+            const buyFee = Math.max(minFee, Math.floor(buyPrincipal * FEE_RATE * feeDiscount));
+            const totalCost = buyPrincipal + buyFee;
+
+            // 賣出
+            const sellPrincipal = sellPrice * quantity;
+            const sellFee = Math.max(minFee, Math.floor(sellPrincipal * FEE_RATE * feeDiscount));
+            const sellTax = Math.floor(sellPrincipal * taxRate);
+            const totalRevenue = sellPrincipal - sellFee - sellTax;
+
+            // 損益
+            const netProfit = totalRevenue - totalCost;
+            const roi = totalCost > 0 ? (netProfit / totalCost) * 100 : 0;
+            const breakEven = (buyPrice * (1 + FEE_RATE * feeDiscount)) / (1 - FEE_RATE * feeDiscount - taxRate);
+
+            // 更新 UI
+            document.getElementById('breakEven').innerText = breakEven.toFixed(2);
+            document.getElementById('netProfit').innerText = Math.abs(netProfit).toLocaleString();
+            document.getElementById('netProfitSign').innerText = netProfit >= 0 ? '+' : '-';
+            document.getElementById('roiLabel').innerText = `${roi.toFixed(2)}%`;
+            
+            document.getElementById('totalCost').innerText = `NT$ ${totalCost.toLocaleString()}`;
+            document.getElementById('buyFee').innerText = `NT$ ${buyFee.toLocaleString()}`;
+            document.getElementById('sellFee').innerText = `NT$ ${sellFee.toLocaleString()}`;
+            document.getElementById('sellTax').innerText = `NT$ ${sellTax.toLocaleString()}`;
+            document.getElementById('totalExpenses').innerText = `NT$ ${(buyFee + sellFee + sellTax).toLocaleString()}`;
+
+            const resultCard = document.getElementById('resultCard');
+            const statusMessage = document.getElementById('statusMessage');
+            const roiLabel = document.getElementById('roiLabel');
+
+            if (netProfit >= 0) {
+                resultCard.className = "rounded-[2.5rem] p-8 shadow-2xl transition-all border-b-8 bg-white border-rose-500 text-rose-600";
+                roiLabel.className = "px-2 py-1 rounded-lg bg-slate-100 font-bold text-rose-600";
+                statusMessage.innerHTML = '<i data-lucide="trending-up" class="w-4 h-4"></i> 目前獲利中';
+            } else {
+                resultCard.className = "rounded-[2.5rem] p-8 shadow-2xl transition-all border-b-8 bg-white border-emerald-500 text-emerald-600";
+                roiLabel.className = "px-2 py-1 rounded-lg bg-slate-100 font-bold text-emerald-600";
+                statusMessage.innerHTML = '<i data-lucide="trending-down" class="w-4 h-4"></i> 目前虧損中';
+            }
+            lucide.createIcons();
+        }
+
+        function resetValues() {
+            document.getElementById('buyPrice').value = 100;
+            document.getElementById('sellPrice').value = 105;
+            document.getElementById('isEtf').checked = false;
+            setTradeType('standard');
+        }
+
+        // 初次執行
+        calculate();
+    </script>
+</body>
+</html>
